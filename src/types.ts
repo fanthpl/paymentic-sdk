@@ -1,5 +1,16 @@
 export type PaymentMethod = "BLIK" | "PBL" | "CARD" | "MW" | "PAYSAFE" | "PAYPAL" | "BNPL" | (string & {});
 
+export interface PaymenticCart {
+    name?: string | null;
+    quantity?: number | null;
+    unitPrice?: string | null;
+    /** Required only when quantity > 1 */
+    totalAmount?: string | null;
+    type?: "PRODUCT" | "SHIPPING" | "DISCOUNT" | "SURCHARGE" | "GIFT_CARD" | null;
+    productType?: "PHYSICAL" | "DIGITAL" | "SERVICE" | "VIRTUAL" | null;
+    sku?: string | null;
+}
+
 export interface PaymenticCreateTransactionRequest {
     /** Amount in minor precision with up to 2 decimals */
     amount: string;
@@ -69,16 +80,7 @@ export interface PaymenticCreateTransactionRequest {
         country?: string | null;
         company?: string | null;
     } | null;
-    cart?:
-        | {
-              name?: string | null;
-              quantity?: number | null;
-              unitPrice?: string | null;
-              type?: "PRODUCT" | "SHIPPING" | "DISCOUNT" | "SURCHARGE" | "GIFT_CARD" | null;
-              productType?: "PHYSICAL" | "DIGITAL" | "SERVICE" | "VIRTUAL" | null;
-              sku?: string | null;
-          }[]
-        | null;
+    cart?: PaymenticCart[] | null;
     paymentMethod?: PaymentMethod | null;
     paymentChannel?: string | null;
     /**
@@ -196,13 +198,7 @@ export interface PaymenticGetTransactionDetailsResponse {
         paymentMethod?: PaymentMethod | null;
         paymentChannel?: string | null;
         whitelabel: boolean;
-        cart?:
-            | {
-                  name?: string | null;
-                  quantity?: number | null;
-                  unitPrice?: string | null;
-              }[]
-            | null;
+        cart?: PaymenticCart[] | null;
         autoCapture: boolean;
         isCaptured: boolean;
         capturedAt?: string | null;
