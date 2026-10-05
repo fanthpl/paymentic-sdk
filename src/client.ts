@@ -1,10 +1,20 @@
 import axios, { AxiosError, type AxiosInstance } from "axios";
 import crypto from "crypto";
 import type {
+    PaymenticCreateRefundRequest,
+    PaymenticCreateRefundResponse,
     PaymenticCreateTransactionRequest,
     PaymenticCreateTransactionResponse,
     PaymenticGetPointChannelsResponse,
+    PaymenticGetRefundResponse,
     PaymenticGetTransactionDetailsResponse,
+    PaymenticGetTransactionsParams,
+    PaymenticGetTransactionsResponse,
+    PaymenticPingResponse,
+    PaymenticProcessBlikRequest,
+    PaymenticProcessBlikResponse,
+    PaymenticProcessCardRequest,
+    PaymenticProcessCardResponse,
     PaymenticWebhookEvent,
     PaymenticWebhookNotification,
 } from "./types.js";
@@ -43,26 +53,102 @@ export class PaymenticClient {
         );
     }
 
-    async createTransaction(body: PaymenticCreateTransactionRequest): Promise<PaymenticCreateTransactionResponse> {
-        const response = await this.api.post<PaymenticCreateTransactionResponse>(
-            `/payment/points/${this.config.pointId}/transactions`,
-            body
-        );
+    readonly transactions = {
+        create: async (body: PaymenticCreateTransactionRequest): Promise<PaymenticCreateTransactionResponse> => {
+            const response = await this.api.post<PaymenticCreateTransactionResponse>(this.pointPath("/transactions"), body);
+            return response.data;
+        },
+
+        /** Lists transactions of the configured point, nested params serialize to e.g. filter[status]=PAID. */
+        list: async (params: PaymenticGetTransactionsParams = {}): Promise<PaymenticGetTransactionsResponse> => {
+            const response = await this.api.get<PaymenticGetTransactionsResponse>(this.pointPath("/transactions"), { params });
+            return response.data;
+        },
+
+        /** Fetches details of a single transaction. */
+        get: async (transactionId: string): Promise<PaymenticGetTransactionDetailsResponse> => {
+            const response = await this.api.get<PaymenticGetTransactionDetailsResponse>(
+                this.pointPath(`/transactions/${transactionId}`)
+            );
+            return response.data;
+        },
+
+        /** Captures a paid transaction (when created with autoCapture: false). */
+        capture: async (transactionId: string): Promise<void> => {
+            await this.api.patch(this.pointPath(`/transactions/${transactionId}/capture`));
+        },
+    };
+
+    readonly refunds = {
+        create: async (transactionId: string, body: PaymenticCreateRefundRequest): Promise<PaymenticCreateRefundResponse> => {
+            const response = await this.api.post<PaymenticCreateRefundResponse>(
+                this.pointPath(`/transactions/${transactionId}/refunds`),
+                body
+            );
+            return response.data;
+        },
+
+        get: async (transactionId: string, refundId: string): Promise<PaymenticGetRefundResponse> => {
+            const response = await this.api.get<PaymenticGetRefundResponse>(
+                this.pointPath(`/transactions/${transactionId}/refunds/${refundId}`)
+            );
+            return response.data;
+        },
+    };
+
+    readonly points = {
+        /** Lists payment channels available for the configured point. */
+        getChannels: async (): Promise<PaymenticGetPointChannelsResponse> => {
+            const response = await this.api.get<PaymenticGetPointChannelsResponse>(this.pointPath("/channels"));
+            return response.data;
+        },
+    };
+
+    readonly blik = {
+        /** Processes a whitelabel BLIK payment using a 6-digit code or alias. */
+        process: async (transactionId: string, body: PaymenticProcessBlikRequest): Promise<PaymenticProcessBlikResponse> => {
+            const response = await this.api.post<PaymenticProcessBlikResponse>(
+                this.pointPath(`/transactions/${transactionId}/blik`),
+                body
+            );
+            return response.data;
+        },
+    };
+
+    readonly cards = {
+        /** Processes a card payment using a token. Check data.nextAction for a 3DS challenge. */
+        process: async (transactionId: string, body: PaymenticProcessCardRequest): Promise<PaymenticProcessCardResponse> => {
+            const response = await this.api.post<PaymenticProcessCardResponse>(
+                this.pointPath(`/transactions/${transactionId}/cards`),
+                body
+            );
+            return response.data;
+        },
+    };
+
+    /** Checks connectivity and returns info about the API token. */
+    async ping(): Promise<PaymenticPingResponse> {
+        const response = await this.api.get<PaymenticPingResponse>("/payment/ping");
         return response.data;
     }
 
-    /** Fetches details of a single transaction. */
-    async getTransaction(transactionId: string): Promise<PaymenticGetTransactionDetailsResponse> {
-        const response = await this.api.get<PaymenticGetTransactionDetailsResponse>(
-            `/payment/points/${this.config.pointId}/transactions/${transactionId}`
-        );
-        return response.data;
+    /** @deprecated Use `transactions.create` instead. */
+    createTransaction(body: PaymenticCreateTransactionRequest): Promise<PaymenticCreateTransactionResponse> {
+        return this.transactions.create(body);
     }
 
-    /** Lists payment channels available for the configured point. */
-    async getPointChannels(): Promise<PaymenticGetPointChannelsResponse> {
-        const response = await this.api.get<PaymenticGetPointChannelsResponse>(`/payment/points/${this.config.pointId}/channels`);
-        return response.data;
+    /** @deprecated Use `transactions.get` instead. */
+    getTransaction(transactionId: string): Promise<PaymenticGetTransactionDetailsResponse> {
+        return this.transactions.get(transactionId);
+    }
+
+    /** @deprecated Use `points.getChannels` instead. */
+    getPointChannels(): Promise<PaymenticGetPointChannelsResponse> {
+        return this.points.getChannels();
+    }
+
+    private pointPath(path: string): string {
+        return `/payment/points/${this.config.pointId}${path}`;
     }
 
     private isValidSignature(payload: string, signature: string): boolean {

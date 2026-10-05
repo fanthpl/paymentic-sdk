@@ -28,7 +28,7 @@ const client = new PaymenticClient({
     sandbox: process.env.PAYMENTIC_IS_SANDBOX === "true",
 });
 
-const transaction = await client.createTransaction({
+const transaction = await client.transactions.create({
     amount: "10.00",
     currency: "PLN",
     title: "Order #1",
@@ -54,4 +54,26 @@ export async function POST(request: Request) {
 
 > Note: `parseWebhook` reads the body via `request.text()`, so pass it the raw `Request` before any other code consumes the body.
 
-> Note: Not all endpoints are implemented yet. If you need an endpoint that is not implemented, feel free to open up a pull request :)
+### Available methods
+
+| Method                                 | Endpoint                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `transactions.create(body)`            | `POST /payment/points/{pointId}/transactions`                                   |
+| `transactions.list(params?)`           | `GET /payment/points/{pointId}/transactions`                                    |
+| `transactions.get(transactionId)`      | `GET /payment/points/{pointId}/transactions/{transactionId}`                    |
+| `transactions.capture(transactionId)`  | `PATCH /payment/points/{pointId}/transactions/{transactionId}/capture`          |
+| `points.getChannels()`                 | `GET /payment/points/{pointId}/channels`                                        |
+| `refunds.create(transactionId, body)`  | `POST /payment/points/{pointId}/transactions/{transactionId}/refunds`           |
+| `refunds.get(transactionId, refundId)` | `GET /payment/points/{pointId}/transactions/{transactionId}/refunds/{refundId}` |
+| `blik.process(transactionId, body)`    | `POST /payment/points/{pointId}/transactions/{transactionId}/blik`              |
+| `cards.process(transactionId, body)`   | `POST /payment/points/{pointId}/transactions/{transactionId}/cards`             |
+| `ping()`                               | `GET /payment/ping`                                                             |
+
+> `createTransaction`, `getTransaction` and `getPointChannels` still work but are deprecated.
+
+```ts
+const { data, pagination } = await client.transactions.list({
+    filter: { status: "PAID" },
+    page: { number: 1, size: 25 },
+});
+```

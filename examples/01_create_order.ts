@@ -8,7 +8,7 @@ const client = new PaymenticClient({
     sandbox: process.env.PAYMENTIC_IS_SANDBOX === "true",
 });
 
-const transaction = await client.createTransaction({
+const transaction = await client.transactions.create({
     title: "Test transaction",
     amount: "100.00",
 });

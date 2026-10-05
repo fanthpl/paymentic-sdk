@@ -178,7 +178,7 @@ export interface PaymenticGetTransactionDetailsResponse {
     data: {
         /** Transaction ID */
         id: string;
-        status: "CREATED" | "PENDING" | "PAID" | "FAILED" | "EXPIRED";
+        status: PaymenticTransactionStatus;
         /** Transaction amount as a string-encoded decimal */
         amount: string;
         /** ISO 4217 3-letter currency code */
@@ -269,3 +269,160 @@ export type PaymenticWebhookNotification =
     | PaymenticTransactionBlikStatusChangedNotification;
 
 export type PaymenticWebhookEvent = PaymenticWebhookNotification["event"];
+
+export type PaymenticTransactionStatus = "CREATED" | "PENDING" | "PAID" | "FAILED" | "EXPIRED";
+export type PaymenticRefundStatus = "CREATED" | "ACCEPTED" | "PENDING" | "DONE" | "REJECTED" | "CANCELLED";
+
+export interface PaymenticGetTransactionsParams {
+    filter?: {
+        status?: PaymenticTransactionStatus;
+        amount?: string;
+        externalReferenceId?: string;
+        orderId?: string;
+        customerName?: string;
+        customerEmail?: string;
+        blikId?: string;
+        cardBin?: string;
+        providerId?: string;
+        /** Date range in format: YYYY-MM-DDTHH:MM:SSZ,YYYY-MM-DDTHH:MM:SSZ */
+        createdAt?: string;
+        /** Date range in format: YYYY-MM-DDTHH:MM:SSZ,YYYY-MM-DDTHH:MM:SSZ */
+        paidAt?: string;
+    };
+    query?: {
+        /** Full-text search across all searchable fields */
+        full?: string;
+        customerName?: string;
+        customerEmail?: string;
+        title?: string;
+    };
+    page?: {
+        number?: number;
+        /** 1-100 */
+        size?: number;
+    };
+}
+
+export interface PaymenticGetTransactionsResponse {
+    data: {
+        id: string;
+        status: PaymenticTransactionStatus;
+        amount: string;
+        title: string;
+        commission?: string | null;
+        customerName?: string | null;
+        customerEmail?: string | null;
+        externalReferenceId?: string | null;
+        paymentMethod?: PaymentMethod | null;
+        paymentChannel?: string | null;
+        orderId?: string | null;
+        blikId?: string | null;
+        cardBin?: string | null;
+        paidAt?: string | null;
+        createdAt?: string | null;
+    }[];
+    pagination: {
+        page: number;
+        pageSize: number;
+        total: number;
+        totalPages: number;
+        from: number | null;
+        to: number | null;
+        links: {
+            first: string | null;
+            prev: string | null;
+            next: string | null;
+            last: string | null;
+        };
+    };
+}
+
+export interface PaymenticCreateRefundRequest {
+    /** Amount in minor precision with up to 2 decimals */
+    amount: string;
+    reason?: string | null;
+    externalReferenceId?: string;
+}
+
+export interface PaymenticCreateRefundResponse {
+    data: {
+        id: string;
+        status: PaymenticRefundStatus;
+    };
+}
+
+export interface PaymenticGetRefundResponse {
+    data: {
+        id: string;
+        status: PaymenticRefundStatus;
+        amount: string;
+        reason?: string | null;
+        externalReferenceId?: string | null;
+        createdAt?: string | null;
+        updatedAt?: string | null;
+    };
+}
+
+export interface PaymenticProcessBlikRequest {
+    type: "CODE" | "ALIAS";
+    /** 6-digit BLIK code */
+    code: string;
+    alias?: {
+        value: string;
+        label?: string;
+        appId?: string;
+    };
+}
+
+export interface PaymenticProcessBlikResponse {
+    data: {
+        actionId: string;
+        alias?: object | null;
+    };
+}
+
+export interface PaymenticProcessCardRequest {
+    tokenType: "SDK_CARD" | "SDK_GOOGLE_PAY" | "SDK_APPLE_PAY" | "GOOGLE_PAY" | "APPLE_PAY";
+    /** One-time card token issued by the CARD-CDE SDK */
+    token: string;
+    /** Required for SDK_CARD */
+    cardHolder?: string | null;
+    /** Payer browser data for 3-D Secure (EMV 3DS) */
+    browser: {
+        userAgent: string;
+        language: string;
+        colorDepth: 1 | 4 | 8 | 15 | 16 | 24 | 30 | 32 | 48;
+        screenWidth: number;
+        screenHeight: number;
+        timezoneOffset: number;
+        javaEnabled: boolean;
+        javascriptEnabled: boolean;
+    };
+}
+
+export interface PaymenticProcessCardResponse {
+    data: {
+        actionId?: string | null;
+        status: "CREATED" | "PENDING" | "PAID" | "SETTLED" | "FAILED" | "CANCELED";
+        /** 3DS challenge for the payer, null when nothing is left to do */
+        nextAction?: {
+            type: string;
+            method: string;
+            url: string;
+            form?: object | null;
+            contentType?: string | null;
+            raw?: string | null;
+        } | null;
+    };
+}
+
+export interface PaymenticPingResponse {
+    data: {
+        message: string;
+        environment: "production" | "sandbox";
+        tokenId: string;
+        clientId: string;
+        version: string;
+        scopes: string[];
+    };
+}
