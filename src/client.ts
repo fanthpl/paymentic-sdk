@@ -5,6 +5,9 @@ import type {
     PaymenticCreateRefundResponse,
     PaymenticCreateTransactionRequest,
     PaymenticCreateTransactionResponse,
+    PaymenticGetCardTokenResponse,
+    PaymenticGetCardTokensParams,
+    PaymenticGetCardTokensResponse,
     PaymenticGetPointChannelsResponse,
     PaymenticGetRefundResponse,
     PaymenticGetTransactionDetailsResponse,
@@ -113,6 +116,11 @@ export class PaymenticClient {
             );
             return response.data;
         },
+
+        /** Unregisters an ACTIVE BLIK alias. */
+        unregisterAlias: async (aliasId: string): Promise<void> => {
+            await this.api.delete(this.pointPath(`/blik/aliases/${aliasId}`));
+        },
     };
 
     readonly cards = {
@@ -123,6 +131,23 @@ export class PaymenticClient {
                 body
             );
             return response.data;
+        },
+
+        /** Lists stored card tokens of the configured point (ACTIVE by default). */
+        listTokens: async (params: PaymenticGetCardTokensParams = {}): Promise<PaymenticGetCardTokensResponse> => {
+            const response = await this.api.get<PaymenticGetCardTokensResponse>(this.pointPath("/cards/tokens"), { params });
+            return response.data;
+        },
+
+        /** Fetches a stored card token in any status. */
+        getToken: async (tokenId: string): Promise<PaymenticGetCardTokenResponse> => {
+            const response = await this.api.get<PaymenticGetCardTokenResponse>(this.pointPath(`/cards/tokens/${tokenId}`));
+            return response.data;
+        },
+
+        /** Unregisters an ACTIVE card token. */
+        unregisterToken: async (tokenId: string): Promise<void> => {
+            await this.api.delete(this.pointPath(`/cards/tokens/${tokenId}`));
         },
     };
 

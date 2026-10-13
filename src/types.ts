@@ -1,4 +1,4 @@
-export type PaymentMethod = "BLIK" | "PBL" | "CARD" | "MW" | "PAYSAFE" | "PAYPAL" | "BNPL" | (string & {});
+export type PaymentMethod = "BLIK" | "PBL" | "CARD" | "MW" | "PAYSAFE" | "PAYPAL" | "BNPL" | "MOBILE_WALLET" | (string & {});
 
 export interface PaymenticCart {
     name?: string | null;
@@ -254,19 +254,37 @@ export interface PaymenticTransactionBlikStatusChangedNotification extends Payme
     actionId: string;
     externalStatus:
         | "BLIK_AUTHORIZED"
-        | "BLIK_CUSTOMER_DECLINED"
+        | "BLIK_CODE_NOT_FOUND"
+        | "BLIK_CODE_EXPIRED"
         | "BLIK_SYSTEM_DECLINED"
+        | "BLIK_CUSTOMER_DECLINED"
         | "BLIK_INSUFFICIENT_FUNDS"
         | "BLIK_TIMEOUT"
-        | "BLIK_CUSTOMER_LIMIT";
+        | "BLIK_CUSTOMER_LIMIT"
+        | "BLIK_ALIAS_NONUNIQUE"
+        | "BLIK_PAYID_NOT_SUPPORTED"
+        | "BLIK_ALIAS_ALREADY_EXISTS"
+        | "BLIK_SECURITY_DECLINED"
+        | "BLIK_ERROR";
     externalId: string;
+}
+
+export interface PaymenticCardTokenStatusChangedNotification extends PaymenticWebhookEnvelope {
+    event: "PAYMENT.CARD_TOKEN_STATUS_CHANGED";
+    tokenId: string;
+    pointId: string;
+    status: PaymenticCardTokenStatus;
+    usage: PaymenticCardTokenUsage;
+    customerReference: string;
+    expiresAt?: string | null;
 }
 
 export type PaymenticWebhookNotification =
     | PaymenticTransactionStatusChangedNotification
     | PaymenticBlikAliasStatusChangedNotification
     | PaymenticRefundStatusChangedNotification
-    | PaymenticTransactionBlikStatusChangedNotification;
+    | PaymenticTransactionBlikStatusChangedNotification
+    | PaymenticCardTokenStatusChangedNotification;
 
 export type PaymenticWebhookEvent = PaymenticWebhookNotification["event"];
 
@@ -321,19 +339,21 @@ export interface PaymenticGetTransactionsResponse {
         paidAt?: string | null;
         createdAt?: string | null;
     }[];
-    pagination: {
-        page: number;
-        pageSize: number;
-        total: number;
-        totalPages: number;
-        from: number | null;
-        to: number | null;
-        links: {
-            first: string | null;
-            prev: string | null;
-            next: string | null;
-            last: string | null;
-        };
+    pagination: PaymenticPagination;
+}
+
+export interface PaymenticPagination {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+    from: number | null;
+    to: number | null;
+    links: {
+        first: string | null;
+        prev: string | null;
+        next: string | null;
+        last: string | null;
     };
 }
 
@@ -365,12 +385,35 @@ export interface PaymenticGetRefundResponse {
 
 export interface PaymenticProcessBlikRequest {
     type: "CODE" | "ALIAS";
-    /** 6-digit BLIK code */
-    code: string;
+    /** 6-digit BLIK code. Required for CODE. */
+    code?: string;
+    /** PAYID registration only. */
+    refuseNoPayId?: boolean | null;
+    /** Alias to register (type CODE) or charge (type ALIAS). */
     alias?: {
+        /** UID requires channel `blik-oneclick`, PAYID `blik-recurring`. */
+        type?: "UID" | "PAYID";
         value: string;
+        /** Required for registration. */
         label?: string;
+        /** UID only. */
         appId?: string;
+        /** PAYID charge only. Processes the payment immediately. */
+        noDelay?: boolean | null;
+        /** Required for PAYID registration. PLN only. */
+        autopayment?: {
+            /** A - fixed amount */
+            model: "A";
+            /** Number (1-999) followed by D(ay), W(eek), M(onth) or Y(ear), e.g. "1M" */
+            frequency: string;
+            /** Amount of a single charge */
+            limitAmount: string;
+            /** Maximum total of all charges */
+            totalLimitAmount: string;
+            /** First charge date (YYYY-MM-DD). Defaults to today. */
+            initiationDate?: string | null;
+            expirationDate: string;
+        };
     };
 }
 
@@ -381,14 +424,45 @@ export interface PaymenticProcessBlikResponse {
     };
 }
 
+export type PaymenticCardTokenStatus = "CREATED" | "ACTIVE" | "EXPIRED" | "UNREGISTERED";
+export type PaymenticCardTokenUsage = "ONE_CLICK" | "RECURRING" | "UNSCHEDULED";
+
 export interface PaymenticProcessCardRequest {
-    tokenType: "SDK_CARD" | "SDK_GOOGLE_PAY" | "SDK_APPLE_PAY" | "GOOGLE_PAY" | "APPLE_PAY";
-    /** One-time card token issued by the CARD-CDE SDK */
-    token: string;
+    tokenType: "SDK_CARD" | "SDK_GOOGLE_PAY" | "SDK_APPLE_PAY" | "CARD";
+    /** One-time token from the card SDK. Required for SDK_* types. */
+    token?: string;
+    /** Stored card token id. Required for CARD. */
+    tokenId?: string;
+    /** MIT - merchant initiated charge. Required for CARD. */
+    initiationType?: "MIT";
     /** Required for SDK_CARD */
     cardHolder?: string | null;
-    /** Payer browser data for 3-D Secure (EMV 3DS) */
-    browser: {
+    /** Stores the card (SDK_CARD only). */
+    tokenization?: {
+        /** Your customer identifier */
+        customerReference: string;
+        /** Requires the matching card-* channel */
+        usage: PaymenticCardTokenUsage;
+        /** Required for RECURRING and UNSCHEDULED */
+        agreement?: {
+            label: string;
+            /** Required for RECURRING, forbidden for UNSCHEDULED */
+            frequency?: "1D" | "1W" | "2W" | "1M" | "3M" | "6M" | "1Y";
+            /** First charge date (YYYY-MM-DD), RECURRING only. Defaults to today. */
+            initiationDate?: string | null;
+            /** Omit for no end date */
+            expirationDate?: string | null;
+        };
+    };
+    /** EMV 3-D Secure challenge presentation */
+    challenge?: {
+        /** REDIRECT (default) or 3DS_SDK */
+        type?: "3DS_SDK" | "REDIRECT";
+        /** REDIRECT only. Defaults to the transaction redirect URLs. */
+        returnUrl?: string | null;
+    };
+    /** Payer browser data for 3-D Secure (EMV 3DS). Required for SDK_* token types. */
+    browser?: {
         userAgent: string;
         language: string;
         colorDepth: 1 | 4 | 8 | 15 | 16 | 24 | 30 | 32 | 48;
@@ -406,14 +480,66 @@ export interface PaymenticProcessCardResponse {
         status: "CREATED" | "PENDING" | "PAID" | "SETTLED" | "FAILED" | "CANCELED";
         /** 3DS challenge for the payer, null when nothing is left to do */
         nextAction?: {
-            type: string;
-            method: string;
+            type: "REDIRECT" | "3DS_SDK";
+            method: "GET" | "POST";
             url: string;
             form?: object | null;
             contentType?: string | null;
             raw?: string | null;
         } | null;
+        /** Card token created with `tokenization`, or null */
+        cardToken?: {
+            id: string;
+            status: PaymenticCardTokenStatus;
+            usage: PaymenticCardTokenUsage;
+        } | null;
     };
+}
+
+export interface PaymenticCardToken {
+    id: string;
+    status: PaymenticCardTokenStatus;
+    usage: PaymenticCardTokenUsage;
+    customerReference: string;
+    card: {
+        brand?: string | null;
+        last4?: string | null;
+        expiryMonth?: number | null;
+        expiryYear?: number | null;
+        /** ISO 3166-1 alpha-2 */
+        issuerCountry?: string | null;
+        fundingType?: "DEBIT" | "CREDIT" | "PREPAID" | null;
+    };
+    /** Agreement of a RECURRING or UNSCHEDULED token, null for ONE_CLICK */
+    agreement?: {
+        label: string;
+        frequency?: string | null;
+        initiationDate?: string | null;
+        expirationDate?: string | null;
+    } | null;
+    createdAt: string;
+}
+
+export interface PaymenticGetCardTokensParams {
+    filter?: {
+        /** ACTIVE when omitted */
+        status?: PaymenticCardTokenStatus;
+        customerReference?: string;
+    };
+    page?: {
+        number?: number;
+        /** 1-100 */
+        size?: number;
+    };
+}
+
+export interface PaymenticGetCardTokensResponse {
+    data: PaymenticCardToken[];
+    pagination: PaymenticPagination;
+}
+
+export interface PaymenticGetCardTokenResponse {
+    data: PaymenticCardToken;
 }
 
 export interface PaymenticPingResponse {

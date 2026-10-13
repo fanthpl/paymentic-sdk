@@ -66,7 +66,11 @@ export async function POST(request: Request) {
 | `refunds.create(transactionId, body)`  | `POST /payment/points/{pointId}/transactions/{transactionId}/refunds`           |
 | `refunds.get(transactionId, refundId)` | `GET /payment/points/{pointId}/transactions/{transactionId}/refunds/{refundId}` |
 | `blik.process(transactionId, body)`    | `POST /payment/points/{pointId}/transactions/{transactionId}/blik`              |
+| `blik.unregisterAlias(aliasId)`        | `DELETE /payment/points/{pointId}/blik/aliases/{aliasId}`                       |
 | `cards.process(transactionId, body)`   | `POST /payment/points/{pointId}/transactions/{transactionId}/cards`             |
+| `cards.listTokens(params?)`            | `GET /payment/points/{pointId}/cards/tokens`                                    |
+| `cards.getToken(tokenId)`              | `GET /payment/points/{pointId}/cards/tokens/{tokenId}`                          |
+| `cards.unregisterToken(tokenId)`       | `DELETE /payment/points/{pointId}/cards/tokens/{tokenId}`                       |
 | `ping()`                               | `GET /payment/ping`                                                             |
 
 > `createTransaction`, `getTransaction` and `getPointChannels` still work but are deprecated.
