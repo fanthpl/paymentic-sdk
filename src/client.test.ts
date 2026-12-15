@@ -61,4 +61,8 @@ await assert.rejects(
     PaymenticInvalidSignatureError
 );
 
+// payment endpoints need pointId, which is optional for messaging-only clients
+const messagingClient = new PaymenticClient({ apiToken: "token", signatureKey, sandbox: true });
+await assert.rejects(() => messagingClient.transactions.get("x"), /pointId is required/);
+
 console.log("client.test.ts: all checks passed");

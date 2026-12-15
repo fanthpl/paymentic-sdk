@@ -1,6 +1,14 @@
 import axios, { AxiosError, type AxiosInstance } from "axios";
 import crypto from "crypto";
 import type {
+    PaymenticAddEmailSuppressionsResponse,
+    PaymenticEmailMessageResponse,
+    PaymenticEmailSuppressionResponse,
+    PaymenticListEmailSuppressionsParams,
+    PaymenticListEmailSuppressionsResponse,
+    PaymenticSendEmailRequest,
+    PaymenticSendSmsRequest,
+    PaymenticSmsMessageResponse,
     PaymenticCreateRefundRequest,
     PaymenticCreateRefundResponse,
     PaymenticCreateTransactionRequest,
@@ -23,10 +31,15 @@ import type {
 } from "./types.js";
 
 export interface PaymenticConfig {
-    pointId: string;
+    /** Required only for payment endpoints (transactions, refunds, points, blik, cards). */
+    pointId?: string;
     apiToken: string;
     signatureKey: string;
     sandbox: boolean;
+}
+
+function idempotencyHeaders(idempotencyKey?: string): Record<string, string> {
+    return idempotencyKey ? { "X-Idempotency-Key": idempotencyKey } : {};
 }
 
 export class PaymenticInvalidSignatureError extends Error {
@@ -151,6 +164,69 @@ export class PaymenticClient {
         },
     };
 
+    readonly sms = {
+        /** Sends a single SMS. A retry with the same idempotencyKey within 2h returns the same message without re-charging. */
+        send: async (body: PaymenticSendSmsRequest, idempotencyKey?: string): Promise<PaymenticSmsMessageResponse> => {
+            const response = await this.api.post<PaymenticSmsMessageResponse>("/messaging/sms/messages", body, {
+                headers: idempotencyHeaders(idempotencyKey),
+            });
+            return response.data;
+        },
+
+        get: async (messageId: string): Promise<PaymenticSmsMessageResponse> => {
+            const response = await this.api.get<PaymenticSmsMessageResponse>(`/messaging/sms/messages/${messageId}`);
+            return response.data;
+        },
+    };
+
+    readonly email = {
+        /** Sends an email. A retry with the same idempotencyKey within 24h returns the same message without re-charging. */
+        send: async (body: PaymenticSendEmailRequest, idempotencyKey?: string): Promise<PaymenticEmailMessageResponse> => {
+            const response = await this.api.post<PaymenticEmailMessageResponse>("/messaging/email/messages", body, {
+                headers: idempotencyHeaders(idempotencyKey),
+            });
+            return response.data;
+        },
+
+        get: async (messageId: string): Promise<PaymenticEmailMessageResponse> => {
+            const response = await this.api.get<PaymenticEmailMessageResponse>(`/messaging/email/messages/${messageId}`);
+            return response.data;
+        },
+
+        suppressions: {
+            /** Blocks the given addresses. */
+            add: async (emails: string[]): Promise<PaymenticAddEmailSuppressionsResponse> => {
+                const response = await this.api.post<PaymenticAddEmailSuppressionsResponse>("/messaging/email/suppressions", {
+                    emails,
+                });
+                return response.data;
+            },
+
+            list: async (params: PaymenticListEmailSuppressionsParams = {}): Promise<PaymenticListEmailSuppressionsResponse> => {
+                const response = await this.api.get<PaymenticListEmailSuppressionsResponse>("/messaging/email/suppressions", {
+                    params,
+                });
+                return response.data;
+            },
+
+            /** Unblocks an address. */
+            remove: async (email: string): Promise<PaymenticEmailSuppressionResponse> => {
+                const response = await this.api.delete<PaymenticEmailSuppressionResponse>("/messaging/email/suppressions", {
+                    params: { email },
+                });
+                return response.data;
+            },
+
+            /** Unblocks an address by suppression ID. */
+            removeById: async (suppressionId: string): Promise<PaymenticEmailSuppressionResponse> => {
+                const response = await this.api.delete<PaymenticEmailSuppressionResponse>(
+                    `/messaging/email/suppressions/${suppressionId}`
+                );
+                return response.data;
+            },
+        },
+    };
+
     /** Checks connectivity and returns info about the API token. */
     async ping(): Promise<PaymenticPingResponse> {
         const response = await this.api.get<PaymenticPingResponse>("/payment/ping");
@@ -173,6 +249,9 @@ export class PaymenticClient {
     }
 
     private pointPath(path: string): string {
+        if (!this.config.pointId) {
+            throw new Error("Paymentic pointId is required for payment endpoints");
+        }
         return `/payment/points/${this.config.pointId}${path}`;
     }
 

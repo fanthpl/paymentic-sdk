@@ -552,3 +552,178 @@ export interface PaymenticPingResponse {
         scopes: string[];
     };
 }
+
+export type PaymenticMessagePriority = "LOW" | "MEDIUM" | "HIGH";
+export type PaymenticMessageSource = "WEB" | "API" | "SYSTEM";
+
+export interface PaymenticSendSmsRequest {
+    /** Alphanumeric sender ID (max 11 characters). Omitted - client default sender. */
+    sender?: string | null;
+    /** Recipient number in E.164 format */
+    recipient: string;
+    text: string;
+    /** Enforce unicode encoding (UCS-2) */
+    unicode?: boolean | null;
+    /** Max 36 characters */
+    externalReferenceId?: string | null;
+    priority?: PaymenticMessagePriority | null;
+}
+
+export interface PaymenticSmsMessage {
+    id: string;
+    status: "QUEUED" | "SENT" | "DELIVERED" | "FAILED";
+    sender?: string | null;
+    recipient: string;
+    text: string;
+    segmentsCount: number;
+    /** Net cost charged to the wallet */
+    totalCost: string;
+    source: PaymenticMessageSource;
+    priority: PaymenticMessagePriority;
+    externalReferenceId?: string | null;
+    createdAt: string;
+    sentAt?: string | null;
+    deliveredAt?: string | null;
+}
+
+export interface PaymenticSmsMessageResponse {
+    data: PaymenticSmsMessage;
+}
+
+export interface PaymenticEmailAttachment {
+    filename: string;
+    /** Base64 encoded file */
+    content: string;
+    contentType: string;
+    disposition?: "ATTACHMENT" | "INLINE" | null;
+    /** Required for INLINE */
+    contentId?: string | null;
+}
+
+export interface PaymenticSendEmailRequest {
+    /** Address on a verified domain of the client */
+    from: string;
+    fromName?: string | null;
+    to: string[];
+    cc?: string[] | null;
+    bcc?: string[] | null;
+    replyTo?: string[] | null;
+    subject: string;
+    /** Required without text */
+    html?: string | null;
+    /** Required without html */
+    text?: string | null;
+    headers?: Record<string, string> | null;
+    attachments?: PaymenticEmailAttachment[] | null;
+    metadata?: Record<string, unknown> | null;
+    /** Max 36 characters */
+    externalReferenceId?: string | null;
+    priority?: PaymenticMessagePriority | null;
+}
+
+export interface PaymenticEmailRecipient {
+    email: string;
+    type: "TO" | "CC" | "BCC";
+    status: "QUEUED" | "SENT" | "DELIVERED" | "DELAYED" | "BOUNCED" | "COMPLAINED" | "SUPPRESSED" | "FAILED";
+    /** Covered by the free monthly quota */
+    isFree: boolean;
+    bounceType?: "PERMANENT" | "TRANSIENT" | "UNDETERMINED" | null;
+    bounceSubType?:
+        | "GENERAL"
+        | "NO_EMAIL"
+        | "SUPPRESSED"
+        | "ON_SUPPRESSION_LIST"
+        | "MAILBOX_FULL"
+        | "MESSAGE_TOO_LARGE"
+        | "CONTENT_REJECTED"
+        | "ATTACHMENT_REJECTED"
+        | "UNDETERMINED"
+        | null;
+    deliveredAt?: string | null;
+    bouncedAt?: string | null;
+    complainedAt?: string | null;
+}
+
+export interface PaymenticEmailMessage {
+    id: string;
+    status: "QUEUED" | "SENT" | "PARTIALLY_DELIVERED" | "DELIVERED" | "FAILED";
+    from: string;
+    fromName?: string | null;
+    replyTo: string[];
+    subject: string;
+    recipients: PaymenticEmailRecipient[];
+    recipientsCount: number;
+    freeRecipientsCount: number;
+    billableRecipientsCount: number;
+    attachmentsCount: number;
+    attachmentsBillableMb: number;
+    /** Net */
+    recipientsCost: string;
+    /** Net */
+    attachmentsCost: string;
+    /** Net, charged to the wallet */
+    totalCost: string;
+    source: PaymenticMessageSource;
+    priority: PaymenticMessagePriority;
+    externalReferenceId?: string | null;
+    metadata?: Record<string, unknown> | null;
+    failureCode?:
+        | "SENDING_PAUSED"
+        | "DOMAIN_SENDING_PAUSED"
+        | "PROVIDER_LIMIT"
+        | "PROVIDER_UNAVAILABLE"
+        | "OUTCOME_UNKNOWN"
+        | "REJECTED"
+        | "SEND_ERROR"
+        | "DOMAIN_NOT_VERIFIED"
+        | "ATTACHMENTS_MISSING"
+        | "EXPIRED"
+        | null;
+    createdAt: string;
+    sentAt?: string | null;
+    failedAt?: string | null;
+}
+
+export interface PaymenticEmailMessageResponse {
+    data: PaymenticEmailMessage;
+}
+
+export type PaymenticEmailSuppressionReason = "BOUNCE" | "COMPLAINT" | "MANUAL" | "UNSUBSCRIBE";
+
+export interface PaymenticEmailSuppression {
+    id: string;
+    email: string;
+    reason: PaymenticEmailSuppressionReason;
+    isAddedByClient: boolean;
+    isRemovable: boolean;
+    createdAt: string;
+}
+
+export interface PaymenticEmailSuppressionResponse {
+    data: PaymenticEmailSuppression;
+}
+
+export interface PaymenticAddEmailSuppressionsResponse {
+    data: {
+        added: PaymenticEmailSuppression[];
+        existing: PaymenticEmailSuppression[];
+    };
+}
+
+export interface PaymenticListEmailSuppressionsParams {
+    reason?: PaymenticEmailSuppressionReason;
+    /** Exact address */
+    email?: string;
+    page?: number;
+    perPage?: number;
+}
+
+export interface PaymenticListEmailSuppressionsResponse {
+    data: PaymenticEmailSuppression[];
+    meta: {
+        currentPage: number;
+        perPage: number;
+        total: number;
+        lastPage: number;
+    };
+}

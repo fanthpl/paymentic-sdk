@@ -1,6 +1,6 @@
 # @fanth/paymentic-sdk
 
-TypeScript SDK for the [Paymentic REST API](https://docs.paymentic.com/api/v1.2/payment-api/paymentic-payment-api) ([docs](https://docs.paymentic.com/docs/intro)).
+TypeScript SDK for the Paymentic REST API: [Payment API](https://docs.paymentic.com/api/v1.2/payment-api/paymentic-payment-api) and [Messaging API](https://docs.paymentic.com/api/v1.2/messaging-api/paymentic-messaging-api) (email, SMS) ([docs](https://docs.paymentic.com/docs/intro)).
 
 ## Install
 
@@ -27,6 +27,8 @@ const client = new PaymenticClient({
     signatureKey: process.env.PAYMENTIC_SIGNATURE_KEY!,
     sandbox: process.env.PAYMENTIC_IS_SANDBOX === "true",
 });
+
+// pointId is optional, it's only needed for payment endpoints (transactions, refunds, points, blik, cards)
 
 const transaction = await client.transactions.create({
     amount: "10.00",
@@ -72,6 +74,14 @@ export async function POST(request: Request) {
 | `cards.getToken(tokenId)`              | `GET /payment/points/{pointId}/cards/tokens/{tokenId}`                          |
 | `cards.unregisterToken(tokenId)`       | `DELETE /payment/points/{pointId}/cards/tokens/{tokenId}`                       |
 | `ping()`                               | `GET /payment/ping`                                                             |
+| `sms.send(body, idempotencyKey?)`      | `POST /messaging/sms/messages`                                                  |
+| `sms.get(messageId)`                   | `GET /messaging/sms/messages/{id}`                                              |
+| `email.send(body, idempotencyKey?)`    | `POST /messaging/email/messages`                                                |
+| `email.get(messageId)`                 | `GET /messaging/email/messages/{id}`                                            |
+| `email.suppressions.add(emails)`       | `POST /messaging/email/suppressions`                                            |
+| `email.suppressions.list(params?)`     | `GET /messaging/email/suppressions`                                             |
+| `email.suppressions.remove(email)`     | `DELETE /messaging/email/suppressions?email=`                                   |
+| `email.suppressions.removeById(id)`    | `DELETE /messaging/email/suppressions/{id}`                                     |
 
 > `createTransaction`, `getTransaction` and `getPointChannels` still work but are deprecated.
 
@@ -79,5 +89,16 @@ export async function POST(request: Request) {
 const { data, pagination } = await client.transactions.list({
     filter: { status: "PAID" },
     page: { number: 1, size: 25 },
+});
+```
+
+```ts
+await client.sms.send({ recipient: "+48500100200", text: "Your code: 1234" });
+
+await client.email.send({
+    from: "noreply@example.com",
+    to: ["customer@example.com"],
+    subject: "Order confirmed",
+    html: "<p>Thanks for your order!</p>",
 });
 ```
